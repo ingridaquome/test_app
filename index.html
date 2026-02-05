@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON SNAKE DOJO</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0a;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+
+        h1 {
+            color: #0ff;
+            text-shadow:
+                0 0 5px #0ff,
+                0 0 10px #0ff,
+                0 0 20px #0ff,
+                0 0 40px #00ffff;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            letter-spacing: 8px;
+            animation: flicker 1.5s infinite alternate;
+        }
+
+        @keyframes flicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+                text-shadow:
+                    0 0 5px #0ff,
+                    0 0 10px #0ff,
+                    0 0 20px #0ff,
+                    0 0 40px #00ffff;
+            }
+            20%, 24%, 55% {
+                text-shadow: none;
+            }
+        }
+
+        #gameContainer {
+            position: relative;
+            border: 3px solid #ff00ff;
+            box-shadow:
+                0 0 10px #ff00ff,
+                0 0 20px #ff00ff,
+                inset 0 0 10px rgba(255, 0, 255, 0.3);
+            border-radius: 5px;
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #0a0a0a;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-family: 'Courier New', monospace;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border: 2px solid;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+        }
+
+        #startBtn {
+            background: transparent;
+            color: #0f0;
+            border-color: #0f0;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+
+        #startBtn:hover {
+            background: #0f0;
+            color: #000;
+            box-shadow: 0 0 20px #0f0;
+        }
+
+        #autoPilotBtn {
+            background: transparent;
+            color: #ff00ff;
+            border-color: #ff00ff;
+            box-shadow: 0 0 10px rgba(255, 0, 255, 0.5);
+        }
+
+        #autoPilotBtn:hover {
+            background: #ff00ff;
+            color: #000;
+            box-shadow: 0 0 20px #ff00ff;
+        }
+
+        #autoPilotBtn.active {
+            background: #ff00ff;
+            color: #000;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 10px #ff00ff; }
+            50% { box-shadow: 0 0 30px #ff00ff, 0 0 50px #ff00ff; }
+        }
+
+        #score {
+            color: #0f0;
+            font-size: 1.5rem;
+            margin-top: 15px;
+            text-shadow: 0 0 10px #0f0;
+        }
+
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ff0055;
+            font-size: 2rem;
+            text-shadow: 0 0 20px #ff0055;
+            display: none;
+            text-align: center;
+        }
+
+        .instructions {
+            color: #666;
+            margin-top: 15px;
+            font-size: 0.8rem;
+        }
+
+        .game-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .quokka-container {
+            width: 120px;
+            height: 150px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .quokka {
+            filter: drop-shadow(0 0 8px currentColor) drop-shadow(0 0 15px currentColor);
+        }
+
+        .quokka-left {
+            color: #0f0;
+            animation: danceLeft 0.8s ease-in-out infinite;
+        }
+
+        .quokka-right {
+            color: #ff00ff;
+            animation: danceRight 0.8s ease-in-out infinite;
+        }
+
+        @keyframes danceLeft {
+            0%, 100% { transform: translateY(0) rotate(-5deg); }
+            25% { transform: translateY(-15px) rotate(5deg); }
+            50% { transform: translateY(0) rotate(-5deg); }
+            75% { transform: translateY(-10px) rotate(0deg); }
+        }
+
+        @keyframes danceRight {
+            0%, 100% { transform: translateY(-10px) rotate(5deg); }
+            25% { transform: translateY(0) rotate(-5deg); }
+            50% { transform: translateY(-15px) rotate(5deg); }
+            75% { transform: translateY(0) rotate(0deg); }
+        }
+
+        .quokka-label {
+            font-size: 0.7rem;
+            margin-top: 10px;
+            letter-spacing: 2px;
+        }
+
+        .quokka-left .quokka-label {
+            color: #0f0;
+            text-shadow: 0 0 10px #0f0;
+        }
+
+        .quokka-right .quokka-label {
+            color: #ff00ff;
+            text-shadow: 0 0 10px #ff00ff;
+        }
+    </style>
+</head>
+<body>
+    <h1>⚡ NEON SNAKE DOJO ⚡</h1>
+    <div class="game-wrapper">
+        <!-- Left Dancing Quokka (Green Neon) -->
+        <div class="quokka-container quokka-left">
+            <svg class="quokka" width="100" height="120" viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Ears -->
+                <ellipse cx="30" cy="18" rx="12" ry="16" stroke="currentColor" stroke-width="2" fill="none"/>
+                <ellipse cx="70" cy="18" rx="12" ry="16" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Head -->
+                <circle cx="50" cy="40" r="28" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Eyes -->
+                <circle cx="40" cy="35" r="5" fill="currentColor"/>
+                <circle cx="60" cy="35" r="5" fill="currentColor"/>
+                <!-- Cute nose -->
+                <ellipse cx="50" cy="48" rx="6" ry="4" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Smile -->
+                <path d="M 38 55 Q 50 65 62 55" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <!-- Body -->
+                <ellipse cx="50" cy="85" rx="25" ry="22" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Arms -->
+                <path d="M 28 78 Q 15 85 20 95" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <path d="M 72 78 Q 85 85 80 95" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <!-- Feet -->
+                <ellipse cx="35" cy="110" rx="10" ry="6" stroke="currentColor" stroke-width="2" fill="none"/>
+                <ellipse cx="65" cy="110" rx="10" ry="6" stroke="currentColor" stroke-width="2" fill="none"/>
+            </svg>
+            <span class="quokka-label">DJ QUOKKA</span>
+        </div>
+
+        <div id="gameContainer">
+            <canvas id="gameCanvas" width="400" height="400"></canvas>
+            <div id="gameOver">
+                GAME OVER<br>
+                <span style="font-size: 1rem;">Press START to play again</span>
+            </div>
+        </div>
+
+        <!-- Right Dancing Quokka (Pink/Magenta Neon) -->
+        <div class="quokka-container quokka-right">
+            <svg class="quokka" width="100" height="120" viewBox="0 0 100 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Ears -->
+                <ellipse cx="30" cy="18" rx="12" ry="16" stroke="currentColor" stroke-width="2" fill="none"/>
+                <ellipse cx="70" cy="18" rx="12" ry="16" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Head -->
+                <circle cx="50" cy="40" r="28" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Eyes (winking) -->
+                <circle cx="40" cy="35" r="5" fill="currentColor"/>
+                <path d="M 55 35 Q 60 32 65 35" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <!-- Cute nose -->
+                <ellipse cx="50" cy="48" rx="6" ry="4" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Smile -->
+                <path d="M 38 55 Q 50 65 62 55" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <!-- Body -->
+                <ellipse cx="50" cy="85" rx="25" ry="22" stroke="currentColor" stroke-width="2" fill="none"/>
+                <!-- Arms raised -->
+                <path d="M 28 78 Q 10 70 15 60" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <path d="M 72 78 Q 90 70 85 60" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <!-- Feet -->
+                <ellipse cx="35" cy="110" rx="10" ry="6" stroke="currentColor" stroke-width="2" fill="none"/>
+                <ellipse cx="65" cy="110" rx="10" ry="6" stroke="currentColor" stroke-width="2" fill="none"/>
+            </svg>
+            <span class="quokka-label">LIL QUOKKA</span>
+        </div>
+    </div>
+    <div id="score">SCORE: 0</div>
+    <div class="controls">
+        <button id="startBtn">START</button>
+        <button id="autoPilotBtn">AUTO-PILOT</button>
+    </div>
+    <p class="instructions">Use Arrow Keys or WASD to control the snake</p>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const gameOverEl = document.getElementById('gameOver');
+        const startBtn = document.getElementById('startBtn');
+        const autoPilotBtn = document.getElementById('autoPilotBtn');
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let snake = [];
+        let food = {};
+        let direction = { x: 1, y: 0 };
+        let nextDirection = { x: 1, y: 0 };
+        let score = 0;
+        let gameLoop = null;
+        let isRunning = false;
+        let autoPilot = false;
+
+        function init() {
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+            direction = { x: 1, y: 0 };
+            nextDirection = { x: 1, y: 0 };
+            score = 0;
+            scoreEl.textContent = `SCORE: ${score}`;
+            gameOverEl.style.display = 'none';
+            spawnFood();
+        }
+
+        function spawnFood() {
+            do {
+                food = {
+                    x: Math.floor(Math.random() * tileCount),
+                    y: Math.floor(Math.random() * tileCount)
+                };
+            } while (snake.some(seg => seg.x === food.x && seg.y === food.y));
+        }
+
+        function draw() {
+            // Clear canvas with trail effect
+            ctx.fillStyle = 'rgba(10, 10, 10, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw grid lines
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.1)';
+            ctx.lineWidth = 0.5;
+            for (let i = 0; i <= tileCount; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * gridSize, 0);
+                ctx.lineTo(i * gridSize, canvas.height);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, i * gridSize);
+                ctx.lineTo(canvas.width, i * gridSize);
+                ctx.stroke();
+            }
+
+            // Draw food with glow
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ff00ff';
+            ctx.fillStyle = '#ff00ff';
+            ctx.beginPath();
+            ctx.arc(
+                food.x * gridSize + gridSize / 2,
+                food.y * gridSize + gridSize / 2,
+                gridSize / 2 - 2,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+
+            // Draw snake with glow
+            ctx.shadowColor = '#0f0';
+            snake.forEach((segment, index) => {
+                const intensity = 1 - (index / snake.length) * 0.5;
+                ctx.shadowBlur = index === 0 ? 20 : 10;
+                ctx.fillStyle = index === 0
+                    ? '#0f0'
+                    : `rgba(0, ${Math.floor(255 * intensity)}, 0, ${intensity})`;
+
+                ctx.fillRect(
+                    segment.x * gridSize + 1,
+                    segment.y * gridSize + 1,
+                    gridSize - 2,
+                    gridSize - 2
+                );
+            });
+
+            ctx.shadowBlur = 0;
+        }
+
+        function update() {
+            direction = nextDirection;
+
+            const head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+
+            // Wall collision
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                gameOver();
+                return;
+            }
+
+            // Self collision
+            if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+                gameOver();
+                return;
+            }
+
+            snake.unshift(head);
+
+            // Food collision
+            if (head.x === food.x && head.y === food.y) {
+                score++;
+                scoreEl.textContent = `SCORE: ${score}`;
+                spawnFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function gameOver() {
+            isRunning = false;
+            clearInterval(gameLoop);
+            gameOverEl.style.display = 'block';
+            autoPilot = false;
+            autoPilotBtn.classList.remove('active');
+        }
+
+        function gameStep() {
+            if (autoPilot) {
+                runAutoPilot();
+            }
+            update();
+            draw();
+        }
+
+        function startGame() {
+            if (isRunning) {
+                clearInterval(gameLoop);
+            }
+            init();
+            isRunning = true;
+            gameLoop = setInterval(gameStep, 100);
+        }
+
+        // BFS Pathfinding for Auto-Pilot
+        function bfsPath(start, target, snakeBody) {
+            const queue = [[start]];
+            const visited = new Set();
+            visited.add(`${start.x},${start.y}`);
+            const bodySet = new Set(snakeBody.slice(0, -1).map(s => `${s.x},${s.y}`));
+
+            const directions = [
+                { x: 0, y: -1 }, // up
+                { x: 0, y: 1 },  // down
+                { x: -1, y: 0 }, // left
+                { x: 1, y: 0 }   // right
+            ];
+
+            while (queue.length > 0) {
+                const path = queue.shift();
+                const pos = path[path.length - 1];
+
+                if (pos.x === target.x && pos.y === target.y) {
+                    return path;
+                }
+
+                for (const dir of directions) {
+                    const next = { x: pos.x + dir.x, y: pos.y + dir.y };
+                    const key = `${next.x},${next.y}`;
+
+                    if (next.x >= 0 && next.x < tileCount &&
+                        next.y >= 0 && next.y < tileCount &&
+                        !visited.has(key) && !bodySet.has(key)) {
+                        visited.add(key);
+                        queue.push([...path, next]);
+                    }
+                }
+            }
+            return null;
+        }
+
+        function runAutoPilot() {
+            const head = snake[0];
+            const path = bfsPath(head, food, snake);
+
+            if (path && path.length > 1) {
+                const next = path[1];
+                const newDir = { x: next.x - head.x, y: next.y - head.y };
+
+                // Prevent 180 degree turns
+                if (!(newDir.x === -direction.x && newDir.y === -direction.y)) {
+                    nextDirection = newDir;
+                }
+            } else {
+                // No path to food, try to survive
+                const directions = [
+                    { x: 0, y: -1 },
+                    { x: 0, y: 1 },
+                    { x: -1, y: 0 },
+                    { x: 1, y: 0 }
+                ];
+
+                const bodySet = new Set(snake.slice(0, -1).map(s => `${s.x},${s.y}`));
+
+                for (const dir of directions) {
+                    if (dir.x === -direction.x && dir.y === -direction.y) continue;
+
+                    const next = { x: head.x + dir.x, y: head.y + dir.y };
+                    if (next.x >= 0 && next.x < tileCount &&
+                        next.y >= 0 && next.y < tileCount &&
+                        !bodySet.has(`${next.x},${next.y}`)) {
+                        nextDirection = dir;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Event listeners
+        startBtn.addEventListener('click', startGame);
+
+        autoPilotBtn.addEventListener('click', () => {
+            if (!isRunning) {
+                startGame();
+            }
+            autoPilot = !autoPilot;
+            autoPilotBtn.classList.toggle('active', autoPilot);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!isRunning) return;
+
+            const keyMap = {
+                'ArrowUp': { x: 0, y: -1 },
+                'ArrowDown': { x: 0, y: 1 },
+                'ArrowLeft': { x: -1, y: 0 },
+                'ArrowRight': { x: 1, y: 0 },
+                'w': { x: 0, y: -1 },
+                's': { x: 0, y: 1 },
+                'a': { x: -1, y: 0 },
+                'd': { x: 1, y: 0 },
+                'W': { x: 0, y: -1 },
+                'S': { x: 0, y: 1 },
+                'A': { x: -1, y: 0 },
+                'D': { x: 1, y: 0 }
+            };
+
+            const newDir = keyMap[e.key];
+            if (newDir) {
+                // Prevent 180 degree turns
+                if (!(newDir.x === -direction.x && newDir.y === -direction.y)) {
+                    nextDirection = newDir;
+                    autoPilot = false;
+                    autoPilotBtn.classList.remove('active');
+                }
+                e.preventDefault();
+            }
+        });
+
+        // Initial draw
+        init();
+        draw();
+    </script>
+</body>
+</html>
